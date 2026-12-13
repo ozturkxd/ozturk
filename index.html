@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f6b52">
+<title>İş takibim</title>
+<style>
+/* Layout: tek sütun, üstte yapışkan başlık + 3 sekme, altta başparmakla ulaşılan ekleme düğmesi */
+:root{
+  --bg:#f2f4f3; --surface:#ffffff; --fg:#17211d; --muted:#5d6b65; --line:#dbe2de;
+  --pending:#b45f06; --pending-bg:#fbeedc;
+  --done:#1f6b52; --done-bg:#dff1ea;
+  --accent:#1f6b52; --accent-fg:#ffffff; --danger:#b3261e; --overlay:rgba(12,20,16,.45);
+  --font-display:'Space Grotesk',system-ui,sans-serif; --font-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1512; --surface:#18211d; --fg:#e8efeb; --muted:#9aaaa2; --line:#2a3731;
+    --pending:#f0a64e; --pending-bg:#3a2b14; --done:#5ec29b; --done-bg:#16372b;
+    --accent:#5ec29b; --accent-fg:#08140f; --danger:#ff8a80; --overlay:rgba(0,0,0,.6); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1512; --surface:#18211d; --fg:#e8efeb; --muted:#9aaaa2; --line:#2a3731;
+  --pending:#f0a64e; --pending-bg:#3a2b14; --done:#5ec29b; --done-bg:#16372b;
+  --accent:#5ec29b; --accent-fg:#08140f; --danger:#ff8a80; --overlay:rgba(0,0,0,.6); color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:14px;line-height:1.4;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);padding-block:10px 8px}
+.titlerow{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+h1{font-family:var(--font-display);font-size:1.3rem;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.date{color:var(--muted);font-size:.78rem;white-space:nowrap}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tab{appearance:none;border:0;background:transparent;color:var(--muted);font:600 .7rem var(--font-body);min-height:46px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:0 2px;min-width:0}
+.tab[aria-selected="true"]{background:var(--bg);color:var(--fg)}
+.count{font-variant-numeric:tabular-nums;font-family:var(--font-display);font-weight:700;font-size:.95rem;line-height:1.1;color:inherit}
+.tab[data-tab="pending"][aria-selected="true"] .count,.tab[data-tab="dues"][aria-selected="true"] .count{color:var(--pending)}
+.tab[data-tab="done"][aria-selected="true"] .count,.tab[data-tab="caris"][aria-selected="true"] .count{color:var(--done)}
+.cbtn{appearance:none;border:0;background:transparent;color:inherit;font:inherit;width:100%;text-align:left;padding:10px 0;cursor:pointer;display:block}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cstat{color:var(--muted);font-size:.78rem;margin-top:2px}
+main{padding-block:6px 130px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:2px 10px 2px 2px}
+.check{appearance:none;border:0;background:transparent;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;border-radius:12px;padding:0}
+.check span{width:20px;height:20px;border-radius:50%;border:2px solid var(--pending);display:grid;place-items:center;color:transparent}
+.item.done .check span{background:var(--done);border-color:var(--done);color:var(--accent-fg)}
+.body{appearance:none;border:0;background:transparent;text-align:left;color:inherit;font:inherit;padding:6px 0;min-width:0;cursor:pointer}
+.name{font-weight:600;font-size:.95rem;overflow-wrap:anywhere}
+.item.done .name{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.note{color:var(--muted);font-size:.85rem;margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line}
+.meta{font-size:.74rem;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
+.tags{margin-bottom:2px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cari{font-size:.75rem;font-weight:600;color:var(--muted);overflow-wrap:anywhere}
+.pill{display:inline-block;font-size:.66rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 7px;border-radius:99px;color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,var(--surface))}
+.p-yuksek{--pc:var(--danger)}.p-orta{--pc:var(--pending)}.p-dusuk{--pc:var(--muted)}
+.prio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border:0;margin:0;padding:0}
+.prio label{margin:0;position:relative}
+.prio input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.prio span{display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);font-weight:600;font-size:.95rem}
+.prio input:checked+span{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 16%,var(--surface));color:var(--pc)}
+.prio input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.sum{margin:2px 0 8px;padding:8px 12px;border-radius:10px;background:var(--pending-bg);color:var(--pending);font-weight:700;font-size:.85rem;font-variant-numeric:tabular-nums;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sum .got{color:var(--done)}
+.group{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:0 12px 4px}
+.ghead{width:100%;min-height:40px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gname{font-family:var(--font-display);font-weight:700;font-size:.95rem;overflow-wrap:anywhere;min-width:0}
+.gtotal{font-weight:700;font-size:.88rem;font-variant-numeric:tabular-nums;color:var(--pending);white-space:nowrap}
+.gtotal.zero{color:var(--muted);font-weight:600}
+.due{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line)}
+.dbody{appearance:none;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:4px 0;min-width:0;flex:1;cursor:pointer}
+.amt{font-family:var(--font-display);font-weight:700;font-size:1rem;font-variant-numeric:tabular-nums}
+.dnote{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere;white-space:pre-line}
+.payst{font-size:.72rem;font-weight:700;color:var(--pending);margin-top:2px}
+.due.paid .payst{color:var(--done)}
+.due.paid .amt{color:var(--muted);text-decoration:line-through;text-decoration-thickness:1px}
+.paybtn{appearance:none;border:1.5px solid var(--done);background:transparent;color:var(--done);font:700 .82rem var(--font-body);min-height:36px;padding:0 12px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.due.paid .paybtn{border-color:var(--line);color:var(--muted);font-weight:600}
+.gnone{color:var(--muted);font-size:.88rem;padding:4px 0 10px;border-top:1px solid var(--line);padding-top:10px}
+.empty{text-align:center;color:var(--muted);padding:32px 16px;border:1px dashed var(--line);border-radius:14px}
+.empty strong{display:block;color:var(--fg);font-family:var(--font-display);font-size:1.1rem;margin-bottom:4px}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(60px + env(safe-area-inset-bottom,0px));z-index:20;appearance:none;border:0;background:var(--accent);color:var(--accent-fg);font:700 .9rem var(--font-body);min-height:44px;padding:0 16px 0 13px;border-radius:22px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.scrim{position:fixed;inset:0;background:var(--overlay);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:640px;background:var(--surface);border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;max-height:92%;overflow:auto}
+.sheet[hidden]{display:none}
+.sheet h2{font-family:var(--font-display);font-size:1.1rem;margin:0}
+label{font-size:.8rem;font-weight:600;color:var(--muted);display:block;margin-bottom:4px}
+input[type=text],input[type=email],input[type=password],textarea,select{width:100%;font:inherit;font-size:16px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px}
+.newc{margin-top:8px}
+textarea{min-height:80px;resize:vertical}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 .92rem var(--font-body);min-height:42px;padding:0 16px;border-radius:10px;cursor:pointer;flex:1}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);flex:2}
+.btn.danger{color:var(--danger);flex:1}
+.err{margin:0;color:var(--danger);font-size:.88rem;font-weight:600}
+.status{font-size:.8rem;color:var(--muted);text-align:center;padding-top:14px}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:0}}}
+[hidden]{display:none!important}
+body{margin:0}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.authwrap{min-height:100vh;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
+.authcard{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.authcard h1{font-size:1.4rem}
+.muted{color:var(--muted);margin:0;font-size:.88rem}
+.authcard .btn{flex:none}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding-top:10px}
+.linkbtn{appearance:none;border:0;background:transparent;color:var(--muted);font:600 .8rem var(--font-body);text-decoration:underline;cursor:pointer;min-height:32px;padding:0 4px}
+
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+</head>
+<body>
+<div id="auth" class="authwrap" hidden>
+  <form class="authcard" id="authForm" novalidate>
+    <h1>İş takibim</h1>
+    <p class="muted">Devam etmek için giriş yap.</p>
+    <div><label for="aMail">E-posta</label><input type="email" id="aMail" autocomplete="username" inputmode="email"></div>
+    <div><label for="aPass">Şifre</label><input type="password" id="aPass" autocomplete="current-password"></div>
+    <p class="err" id="aErr" hidden></p>
+    <button class="btn primary" type="submit">Giriş yap</button>
+    <button class="btn" type="button" id="aSignup">Hesap oluştur</button>
+  </form>
+</div>
+<div id="appRoot" hidden>
+<div class="wrap">
+  <header class="top">
+    <div class="titlerow"><h1>İş takibim</h1><span class="date" id="today"></span></div>
+  </header>
+  <main>
+    <div class="sum" id="sum" hidden><span id="sumWait"></span><span class="got" id="sumGot"></span></div>
+    <ul id="list"></ul>
+    <p class="status" id="status"></p>
+    <div class="tools"><button type="button" class="linkbtn" id="exp">Yedek indir</button><button type="button" class="linkbtn" id="impBtn">Yedekten yükle</button><button type="button" class="linkbtn" id="out">Çıkış yap</button><input type="file" id="imp" accept=".json,application/json" hidden></div>
+  </main>
+</div>
+<nav class="tabs" role="tablist" aria-label="Bölümler">
+  <button class="tab" role="tab" data-tab="pending" aria-selected="true"><span class="count" id="cPending">0</span>Bekleyen</button>
+  <button class="tab" role="tab" data-tab="done" aria-selected="false"><span class="count" id="cDone">0</span>Biten</button>
+  <button class="tab" role="tab" data-tab="caris" aria-selected="false"><span class="count" id="cCaris">0</span>Cariler</button>
+  <button class="tab" role="tab" data-tab="dues" aria-selected="false"><span class="count" id="cDues">0</span>Alacaklar</button>
+</nav>
+<button class="fab" id="add" aria-label="Ekle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span id="addLbl">Yeni iş</span></button>
+
+<div class="scrim" id="scrim" hidden>
+
+  <form class="sheet" id="sTask" autocomplete="off" hidden>
+    <h2 id="tTitle">Yeni iş</h2>
+    <div><label for="fTitle">İş adı</label><input type="text" id="fTitle" maxlength="120" placeholder="Örn. Tedarikçi teklifini onayla"></div>
+    <div><label for="fCari">Cari</label><select id="fCari"></select><input class="newc" type="text" id="fCariNew" maxlength="60" placeholder="Yeni cari adı" hidden></div>
+    <fieldset class="prio"><legend style="font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:6px;padding:0">Öncelik</legend>
+      <label class="p-yuksek"><input type="radio" name="prio" value="yuksek"><span>Yüksek</span></label>
+      <label class="p-orta"><input type="radio" name="prio" value="orta" checked><span>Orta</span></label>
+      <label class="p-dusuk"><input type="radio" name="prio" value="dusuk"><span>Düşük</span></label>
+    </fieldset>
+    <div><label for="fNote">Açıklama</label><textarea id="fNote" maxlength="2000" placeholder="Süreçte ne yapıldı, ne bekleniyor, kimden dönüş gerekiyor?"></textarea></div>
+    <p class="err" id="eTask" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn danger" data-del="tasks" hidden>Sil</button>
+      <button type="button" class="btn" data-cancel>Vazgeç</button>
+      <button type="submit" class="btn primary">Kaydet</button>
+    </div>
+  </form>
+
+  <form class="sheet" id="sDue" autocomplete="off" hidden>
+    <h2 id="dTitle">Alacak ekle</h2>
+    <div><label for="dCari">Cari</label><select id="dCari"></select><input class="newc" type="text" id="dCariNew" maxlength="60" placeholder="Yeni cari adı" hidden></div>
+    <div><label for="dAmt">Beklenen miktar (₺)</label><input type="text" id="dAmt" inputmode="decimal" maxlength="14" placeholder="Örn. 12.500"></div>
+    <div><label for="dNote">Açıklama</label><textarea id="dNote" maxlength="1000" placeholder="Hangi iş için, vade, fatura no..."></textarea></div>
+    <p class="err" id="eDue" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn danger" data-del="dues" hidden>Sil</button>
+      <button type="button" class="btn" data-cancel>Vazgeç</button>
+      <button type="submit" class="btn primary">Kaydet</button>
+    </div>
+  </form>
+
+  <form class="sheet" id="sCari" autocomplete="off" hidden>
+    <h2 id="cTitle">Yeni cari</h2>
+    <div><label for="cName">Cari adı</label><input type="text" id="cName" maxlength="60" placeholder="Örn. Atlas Lojistik"></div>
+    <p class="err" id="eCari" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn danger" data-del="caris" hidden>Sil</button>
+      <button type="button" class="btn" data-cancel>Vazgeç</button>
+      <button type="submit" class="btn primary">Kaydet</button>
+    </div>
+  </form>
+</div>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  var KINDS=['tasks','caris','dues'];
+  var S={tasks:[],caris:[],dues:[]}, tab='pending', cur=null, editing=null, confirmDel=false, store=null;
+  var $=function(id){return document.getElementById(id)};
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+  try{var h=location.hash.replace('#','');if(h==='biten')tab='done';if(h==='alacaklar')tab='dues';if(h==='cariler')tab='caris'}catch(e){}
+  $('today').textContent=new Date().toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long'});
+
+  var RANK={yuksek:0,orta:1,dusuk:2}, LABEL={yuksek:'Yüksek',orta:'Orta',dusuk:'Düşük'};
+  function pr(t){return RANK[t.prio]!==undefined?t.prio:'orta'}
+  function fmt(ts){return new Date(ts).toLocaleString('tr-TR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+  function money(n){return '₺'+Number(n).toLocaleString('tr-TR',{maximumFractionDigits:2})}
+  function parseAmt(s){s=(s||'').replace(/[^\d,.]/g,'').replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isFinite(n)&&n>0?Math.round(n*100)/100:null}
+  function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+  function cariName(id){var c=S.caris.find(function(x){return x.id===id});return c?c.name:''}
+
+  function upsert(k,it){var i=S[k].findIndex(function(x){return x.id===it.id});if(i<0)S[k].push(it);else S[k][i]=it}
+  function save(k,it){upsert(k,it);render();store.save(k,it)}
+  function remove(k,id){S[k]=S[k].filter(function(x){return x.id!==id});render();store.remove(k,id)}
+
+
+  var SB_URL='https://otdnpnejkkgjtavdrkge.supabase.co';
+  var SB_KEY='sb_publishable_xwvN5-5xGuZKrfQ9i4Rxwg_zCBb37TF';
+  var sb=supabase.createClient(SB_URL,SB_KEY);
+  var loaded=false;
+
+  function toRow(k,t){
+    var now=Date.now();
+    if(k==='caris')return {id:t.id,name:t.name,created_at:t.createdAt||now};
+    if(k==='tasks')return {id:t.id,title:t.title,note:t.note||'',prio:t.prio||'orta',done:!!t.done,cari_id:t.cariId||null,created_at:t.createdAt||now,done_at:t.doneAt||null};
+    return {id:t.id,cari_id:t.cariId,amount:t.amount,note:t.note||'',paid:!!t.paid,paid_at:t.paidAt||null,created_at:t.createdAt||now};
+  }
+  function fromRow(k,r){
+    if(k==='caris')return {id:r.id,name:r.name,createdAt:Number(r.created_at)};
+    if(k==='tasks')return {id:r.id,title:r.title,note:r.note||'',prio:r.prio,done:r.done,cariId:r.cari_id,createdAt:Number(r.created_at),doneAt:r.done_at==null?null:Number(r.done_at)};
+    return {id:r.id,cariId:r.cari_id,amount:Number(r.amount),note:r.note||'',paid:r.paid,paidAt:r.paid_at==null?null:Number(r.paid_at),createdAt:Number(r.created_at)};
+  }
+  function fail(e){$('status').textContent='Kaydedilemedi: '+((e&&e.message)||'bilinmeyen hata')+'. Sayfayı yenileyip tekrar dene.'}
+  var store={
+    save:function(k,t){return sb.from(k).upsert(toRow(k,t)).then(function(r){if(r.error)fail(r.error);else $('status').textContent=''})},
+    remove:function(k,id){return sb.from(k).delete().eq('id',id).then(function(r){if(r.error)fail(r.error)})}
+  };
+  function loadAll(){
+    return Promise.all(KINDS.map(function(k){return sb.from(k).select('*')})).then(function(rs){
+      rs.forEach(function(r,i){if(r.error)throw r.error;S[KINDS[i]]=r.data.map(function(x){return fromRow(KINDS[i],x)})});
+      $('status').textContent='';render();
+    }).catch(function(e){$('status').textContent='Veriler yüklenemedi: '+((e&&e.message)||e)});
+  }
+
+  // ---------- Giriş ----------
+  function setSession(s){
+    var on=!!s;$('auth').hidden=on;$('appRoot').hidden=!on;
+    if(on&&!loaded){loaded=true;loadAll()}
+    if(!on){loaded=false;KINDS.forEach(function(k){S[k]=[]})}
+  }
+  sb.auth.getSession().then(function(r){setSession(r.data.session)});
+  sb.auth.onAuthStateChange(function(ev,s){setTimeout(function(){setSession(s)},0)});
+  function aerr(m){$('aErr').textContent=m;$('aErr').hidden=false}
+  function trErr(m){
+    m=String(m||'');
+    if(/invalid login/i.test(m))return 'E-posta ya da şifre hatalı.';
+    if(/already registered/i.test(m))return 'Bu e-posta ile zaten hesap var, giriş yap.';
+    if(/signups? not allowed|signup is disabled/i.test(m))return 'Yeni hesap açma kapalı. Giriş yap.';
+    if(/email not confirmed/i.test(m))return 'E-postanı onaylaman gerekiyor.';
+    return m||'Bir sorun oldu, tekrar dene.';
+  }
+  function doAuth(mode){
+    var mail=$('aMail').value.trim(),pw=$('aPass').value;
+    if(!mail||pw.length<8){aerr('E-postayı yaz. Şifre en az 8 karakter olsun.');return}
+    $('aErr').hidden=true;
+    var p=mode==='in'?sb.auth.signInWithPassword({email:mail,password:pw}):sb.auth.signUp({email:mail,password:pw});
+    p.then(function(r){
+      if(r.error){aerr(trErr(r.error.message));return}
+      if(mode==='up'&&!r.data.session)aerr('Onay e-postası gönderildi. Bağlantıya tıkladıktan sonra giriş yap.');
+    });
+  }
+  $('authForm').addEventListener('submit',function(e){e.preventDefault();doAuth('in')});
+  $('aSignup').onclick=function(){doAuth('up')};
+  $('out').onclick=function(){sb.auth.signOut()};
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&loaded&&$('scrim').hidden)loadAll()});
+
+  // ---------- Yedek ----------
+  $('exp').onclick=function(){
+    var blob=new Blob([JSON.stringify({tasks:S.tasks,caris:S.caris,dues:S.dues},null,2)],{type:'application/json'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='is-takip-yedek.json';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+  };
+  $('impBtn').onclick=function(){$('imp').click()};
+  $('imp').onchange=function(){
+    var f=this.files[0];this.value='';if(!f)return;
+    f.text().then(function(txt){
+      var o=JSON.parse(txt),chain=Promise.resolve();
+      ['caris','tasks','dues'].forEach(function(k){
+        var rows=(o[k]||[]).map(function(x){return toRow(k,x)});
+        if(rows.length)chain=chain.then(function(){return sb.from(k).upsert(rows)}).then(function(r){if(r&&r.error)throw r.error});
+      });
+      return chain;
+    }).then(loadAll).then(function(){$('status').textContent='Yedek yüklendi.'}).catch(function(e){$('status').textContent='Yedek yüklenemedi: '+((e&&e.message)||'dosya geçersiz')});
+  };
+
+  // ---------- Görünüm ----------
+  function render(){
+    var pend=S.tasks.filter(function(t){return !t.done}).sort(function(a,b){return (RANK[pr(a)]-RANK[pr(b)])||(b.createdAt-a.createdAt)});
+    var done=S.tasks.filter(function(t){return t.done}).sort(function(a,b){return (b.doneAt||0)-(a.doneAt||0)});
+    var unpaid=S.dues.filter(function(d){return !d.paid});
+    $('cPending').textContent=pend.length;$('cDone').textContent=done.length;$('cDues').textContent=unpaid.length;$('cCaris').textContent=S.caris.length;
+    document.querySelectorAll('.tab').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.tab===tab))});
+    var lbl=tab==='dues'?'Alacak ekle':tab==='caris'?'Cari ekle':'Yeni iş';$('addLbl').textContent=lbl;
+    $('add').setAttribute('aria-label',lbl);
+    var ul=$('list');ul.textContent='';
+    var wait=0,got=0;S.dues.forEach(function(d){if(d.paid)got+=d.amount;else wait+=d.amount});
+    $('sum').hidden=!(tab==='dues'&&(wait||got));
+    $('sumWait').textContent='Beklenen toplam: '+money(wait);$('sumGot').textContent=got?'Alınan: '+money(got):'';
+    if(tab==='dues'){renderDues(ul);return}
+    if(tab==='caris'){renderCaris(ul);return}
+    var list=tab==='pending'?pend:done;
+    if(!list.length){
+      ul.appendChild(emptyItem(tab==='pending'?'Bekleyen iş yok':'Henüz biten iş yok',tab==='pending'?'Sağ alttaki “Yeni iş” ile ilk süreci ekle.':'Bir işin yanındaki daireye dokununca buraya taşınır.'));return;
+    }
+    list.forEach(function(t){
+      var li=el('li','item'+(t.done?' done':''));
+      var c=el('button','check');c.type='button';
+      c.setAttribute('aria-label',t.done?'Bekleyene geri al':'Bitti olarak işaretle');
+      c.innerHTML='<span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
+      c.onclick=function(){save('tasks',Object.assign({},t,{done:!t.done,doneAt:t.done?null:Date.now()}))};
+      var b=el('button','body');b.type='button';
+      var tg=el('div','tags');tg.appendChild(el('span','pill p-'+pr(t),LABEL[pr(t)]));
+      var cn=t.cariId?cariName(t.cariId):'';if(cn)tg.appendChild(el('span','cari',cn));
+      b.appendChild(tg);
+      b.appendChild(el('div','name',t.title));
+      if(t.note)b.appendChild(el('div','note',t.note));
+      b.appendChild(el('div','meta',t.done?'Bitti: '+fmt(t.doneAt||t.createdAt):'Eklendi: '+fmt(t.createdAt)));
+      b.onclick=function(){openTask(t)};
+      li.appendChild(c);li.appendChild(b);ul.appendChild(li);
+    });
+  }
+  function emptyItem(title,text){
+    var li=el('li'),p=el('div','empty');p.appendChild(el('strong',null,title));p.appendChild(document.createTextNode(text));li.appendChild(p);return li;
+  }
+  function renderCaris(ul){
+    if(!S.caris.length){ul.appendChild(emptyItem('Henüz cari yok','Sağ alttaki “Cari ekle” ile ilk cariyi tanımla.'));return}
+    S.caris.slice().sort(function(a,b){return a.name.localeCompare(b.name,'tr')}).forEach(function(c){
+      var open=S.tasks.filter(function(t){return t.cariId===c.id&&!t.done}).length;
+      var fin=S.tasks.filter(function(t){return t.cariId===c.id&&t.done}).length;
+      var tot=0,n=0;S.dues.forEach(function(d){if(d.cariId===c.id&&!d.paid){tot+=d.amount;n++}});
+      var li=el('li','group'),b=el('button','cbtn');b.type='button';
+      var row=el('div','crow');row.appendChild(el('span','gname',c.name));row.appendChild(el('span','gtotal'+(tot?'':' zero'),tot?money(tot):'₺0'));
+      b.appendChild(row);
+      b.appendChild(el('div','cstat',open+' bekleyen iş · '+fin+' biten iş · '+(n?n+' alacak bekleniyor':'alacak yok')));
+      b.onclick=function(){openCari(c)};
+      li.appendChild(b);ul.appendChild(li);
+    });
+  }
+  function renderDues(ul){
+    if(!S.dues.length){
+      ul.appendChild(emptyItem('Henüz alacak yok','Cari eklemek buraya kayıt açmaz. Para beklediğin zaman “Alacak ekle” ile cariyi seçip miktarı yaz.'));return;
+    }
+    var caris=S.caris.slice().sort(function(a,b){return a.name.localeCompare(b.name,'tr')});
+    var known={};caris.forEach(function(c){known[c.id]=1});
+    var orphans=S.dues.filter(function(d){return !known[d.cariId]});
+    if(orphans.length)caris.push({id:'__orphan',name:'Cari bulunamadı',orphan:true});
+    caris.forEach(function(c){
+      var ds=(c.orphan?orphans:S.dues.filter(function(d){return d.cariId===c.id})).slice().sort(function(a,b){
+        return (a.paid?1:0)-(b.paid?1:0)||((b.paid?b.paidAt:b.createdAt)||0)-((a.paid?a.paidAt:a.createdAt)||0)});
+      if(!ds.length)return;
+      var tot=0;ds.forEach(function(d){if(!d.paid)tot+=d.amount});
+      var li=el('li','group');
+      var hd=el('div','ghead');
+      hd.appendChild(el('span','gname',c.name));
+      hd.appendChild(el('span','gtotal'+(tot?'':' zero'),tot?money(tot)+' bekleniyor':'Bekleyen yok'));
+      li.appendChild(hd);
+      if(!ds.length)li.appendChild(el('div','gnone','Bu cari için kayıtlı alacak yok.'));
+      ds.forEach(function(d){
+        var row=el('div','due'+(d.paid?' paid':''));
+        var bd=el('button','dbody');bd.type='button';
+        bd.appendChild(el('div','amt',money(d.amount)));
+        if(d.note)bd.appendChild(el('div','dnote',d.note));
+        bd.appendChild(el('div','payst',d.paid?'Alındı · '+fmt(d.paidAt||d.createdAt):'Bekleniyor · '+fmt(d.createdAt)));
+        bd.onclick=function(){openDue(d)};
+        var pb=el('button','paybtn',d.paid?'Geri al':'Aldım');pb.type='button';
+        pb.onclick=function(){save('dues',Object.assign({},d,{paid:!d.paid,paidAt:d.paid?null:Date.now()}))};
+        row.appendChild(bd);row.appendChild(pb);li.appendChild(row);
+      });
+      ul.appendChild(li);
+    });
+  }
+
+  // ---------- Alt paneller ----------
+  function showSheet(id){
+    ['sTask','sDue','sCari'].forEach(function(s){$(s).hidden=(s!==id)});
+    ['eTask','eDue','eCari'].forEach(function(e){$(e).hidden=true});
+    cur=id;confirmDel=false;
+    document.querySelectorAll('[data-del]').forEach(function(b){b.textContent='Sil'});
+    $('scrim').hidden=false;
+  }
+  function closeSheet(){$('scrim').hidden=true;cur=null;editing=null}
+  function fillPicker(selId,newId,selected,allowNone){
+    var s=$(selId);s.textContent='';
+    if(allowNone){var o=el('option',null,'Cari seçilmedi');o.value='';s.appendChild(o)}
+    S.caris.slice().sort(function(a,b){return a.name.localeCompare(b.name,'tr')}).forEach(function(c){var o=el('option',null,c.name);o.value=c.id;s.appendChild(o)});
+    var n=el('option',null,'＋ Yeni cari ekle');n.value='__new';s.appendChild(n);
+    s.value=selected||(allowNone?'':(S.caris.length?S.caris[0].id:'__new'));
+    if(s.value!==(selected||'')&&selected)s.value=allowNone?'':'__new';
+    togglePicker(selId,newId);
+  }
+  function togglePicker(selId,newId){var isNew=$(selId).value==='__new';$(newId).hidden=!isNew;if(isNew&&!$(newId).value)setTimeout(function(){$(newId).focus()},30)}
+  $('fCari').onchange=function(){togglePicker('fCari','fCariNew')};
+  $('dCari').onchange=function(){togglePicker('dCari','dCariNew')};
+  // Yeni cari yazıldıysa oluşturur; id döner. '' = cari yok, false = ad eksik
+  function resolveCari(selId,newId){
+    var v=$(selId).value;
+    if(v!=='__new')return v;
+    var name=$(newId).value.trim();if(!name)return false;
+    var ex=S.caris.find(function(c){return c.name.toLocaleLowerCase('tr')===name.toLocaleLowerCase('tr')});
+    if(ex)return ex.id;
+    var c={id:uid('c'),name:name,createdAt:Date.now()};save('caris',c);return c.id;
+  }
+  function showErr(id,msg){var e=$(id);e.textContent=msg;e.hidden=false}
+
+  function openTask(t){
+    editing=t||null;showSheet('sTask');
+    $('tTitle').textContent=t?'İşi düzenle':'Yeni iş';
+    $('fTitle').value=t?t.title:'';$('fNote').value=t?(t.note||''):'';$('fCariNew').value='';
+    fillPicker('fCari','fCariNew',t&&t.cariId&&cariName(t.cariId)?t.cariId:'',true);
+    var pv=t?pr(t):'orta';document.querySelectorAll('input[name=prio]').forEach(function(r){r.checked=(r.value===pv)});
+    $('sTask').querySelector('[data-del]').hidden=!t;
+    setTimeout(function(){if(!t)$('fTitle').focus()},50);
+  }
+  function openDue(d,preCari){
+    editing=d||null;showSheet('sDue');
+    $('dTitle').textContent=d?'Alacağı düzenle':'Alacak ekle';
+    $('dAmt').value=d?String(d.amount).replace('.',','):'';$('dNote').value=d?(d.note||''):'';$('dCariNew').value='';
+    fillPicker('dCari','dCariNew',d?d.cariId:(preCari||''),false);
+    $('sDue').querySelector('[data-del]').hidden=!d;
+    setTimeout(function(){if(!d)$('dAmt').focus()},50);
+  }
+  function openCari(c){
+    editing=c||null;showSheet('sCari');
+    $('cTitle').textContent=c?'Cariyi düzenle':'Yeni cari';
+    $('cName').value=c?c.name:'';
+    $('sCari').querySelector('[data-del]').hidden=!c;
+    setTimeout(function(){$('cName').focus()},50);
+  }
+  $('add').onclick=function(){if(tab==='dues')openDue(null);else if(tab==='caris')openCari(null);else openTask(null)};
+  document.querySelectorAll('[data-cancel]').forEach(function(b){b.onclick=closeSheet});
+  $('scrim').addEventListener('click',function(e){if(e.target===$('scrim'))closeSheet()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('scrim').hidden)closeSheet()});
+
+  $('sTask').addEventListener('submit',function(e){
+    e.preventDefault();
+    var title=$('fTitle').value.trim();if(!title){showErr('eTask','İş adını yaz.');return}
+    var cid=resolveCari('fCari','fCariNew');if(cid===false){showErr('eTask','Yeni cari için bir ad yaz.');return}
+    var t=editing?Object.assign({},editing):{id:uid('t'),done:false,createdAt:Date.now(),doneAt:null};
+    var sel=document.querySelector('input[name=prio]:checked');
+    t.prio=sel?sel.value:'orta';t.cariId=cid||null;t.title=title;t.note=$('fNote').value.trim();
+    save('tasks',t);closeSheet();
+  });
+  $('sDue').addEventListener('submit',function(e){
+    e.preventDefault();
+    var amt=parseAmt($('dAmt').value);if(!amt){showErr('eDue','Beklenen miktarı yaz.');return}
+    var cid=resolveCari('dCari','dCariNew');if(cid===false){showErr('eDue','Yeni cari için bir ad yaz.');return}
+    if(!cid){showErr('eDue','Bir cari seç.');return}
+    var d=editing?Object.assign({},editing):{id:uid('d'),paid:false,paidAt:null,createdAt:Date.now()};
+    d.cariId=cid;d.amount=amt;d.note=$('dNote').value.trim();
+    save('dues',d);closeSheet();
+  });
+  $('sCari').addEventListener('submit',function(e){
+    e.preventDefault();
+    var name=$('cName').value.trim();if(!name){showErr('eCari','Cari adını yaz.');return}
+    var dup=S.caris.find(function(c){return c.name.toLocaleLowerCase('tr')===name.toLocaleLowerCase('tr')&&(!editing||c.id!==editing.id)});
+    if(dup){showErr('eCari','Bu isimde bir cari zaten var.');return}
+    var c=editing?Object.assign({},editing):{id:uid('c'),createdAt:Date.now()};
+    c.name=name;save('caris',c);closeSheet();
+  });
+  document.querySelectorAll('[data-del]').forEach(function(b){b.onclick=function(){
+    if(!editing)return;
+    var k=b.dataset.del;
+    if(k==='caris'){
+      var n=S.tasks.filter(function(t){return t.cariId===editing.id}).length+S.dues.filter(function(d){return d.cariId===editing.id}).length;
+      if(n){showErr('eCari','Bu cariye bağlı '+n+' kayıt var. Önce onları sil ya da başka cariye taşı.');return}
+    }
+    if(!confirmDel){confirmDel=true;b.textContent='Emin misin? Tekrar dokun';return}
+    remove(k,editing.id);closeSheet();
+  }});
+  document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){
+    tab=b.dataset.tab;
+    try{history.replaceState(null,'',tab==='done'?'#biten':tab==='dues'?'#alacaklar':tab==='caris'?'#cariler':'#bekleyen')}catch(e){}
+    render();
+  }});
+  render();
+})();
+</script>
+</body>
+</html>
