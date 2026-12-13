@@ -111,11 +111,14 @@ body{margin:0}
 .tools{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;padding-top:10px}
 .linkbtn{appearance:none;border:0;background:transparent;color:var(--muted);font:600 .8rem var(--font-body);text-decoration:underline;cursor:pointer;min-height:32px;padding:0 4px}
 
+
+.toast{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:60;background:var(--danger);color:#fff;font-weight:600;font-size:.88rem;padding:12px 14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.3);overflow-wrap:anywhere;cursor:pointer}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
 </head>
 <body>
+<div id="toast" class="toast" role="alert" hidden></div>
 <div id="auth" class="authwrap" hidden>
   <form class="authcard" id="authForm" novalidate>
     <h1>İş takibim</h1>
@@ -232,16 +235,18 @@ body{margin:0}
     if(k==='tasks')return {id:r.id,title:r.title,note:r.note||'',prio:r.prio,done:r.done,cariId:r.cari_id,createdAt:Number(r.created_at),doneAt:r.done_at==null?null:Number(r.done_at)};
     return {id:r.id,cariId:r.cari_id,amount:Number(r.amount),note:r.note||'',paid:r.paid,paidAt:r.paid_at==null?null:Number(r.paid_at),createdAt:Number(r.created_at)};
   }
-  function fail(e){$('status').textContent='Kaydedilemedi: '+((e&&e.message)||'bilinmeyen hata')+'. Sayfayı yenileyip tekrar dene.'}
+  function say(m){var t=$('toast');t.textContent=m+'  (kapatmak için dokun)';t.hidden=false}
+  $('toast').onclick=function(){this.hidden=true};
+  function fail(e){say('Kaydedilemedi: '+((e&&e.message)||'bilinmeyen hata'))}
   var store={
-    save:function(k,t){return sb.from(k).upsert(toRow(k,t)).then(function(r){if(r.error)fail(r.error);else $('status').textContent=''})},
+    save:function(k,t){return sb.from(k).upsert(toRow(k,t)).then(function(r){if(r.error)fail(r.error);else $('toast').hidden=true})},
     remove:function(k,id){return sb.from(k).delete().eq('id',id).then(function(r){if(r.error)fail(r.error)})}
   };
   function loadAll(){
     return Promise.all(KINDS.map(function(k){return sb.from(k).select('*')})).then(function(rs){
       rs.forEach(function(r,i){if(r.error)throw r.error;S[KINDS[i]]=r.data.map(function(x){return fromRow(KINDS[i],x)})});
       $('status').textContent='';render();
-    }).catch(function(e){$('status').textContent='Veriler yüklenemedi: '+((e&&e.message)||e)});
+    }).catch(function(e){say('Veriler yüklenemedi: '+((e&&e.message)||e))});
   }
 
   // ---------- Giriş ----------
